@@ -5,17 +5,25 @@
 
 import http.server
 import json
+import logging
 import os
 import sys
-import traceback
 import urllib.request
 
-NINEROUTER_URL = os.environ.get(
-    "NINEROUTER_URL",
-    "http://localhost:20128/v1/chat/completions",
-)
+logging.basicConfig(stream=sys.stderr, level=logging.INFO,
+                    format="%(asctime)s [%(levelname)s] %(message)s")
+log = logging.getLogger("adapter")
+
+_base_url_default = "http://localhost:20128/v1"
+# Prefer new NINEROUTER_BASE_URL, fall back to legacy NINEROUTER_URL (with /chat/completions stripped)
+NINEROUTER_BASE = os.environ.get("NINEROUTER_BASE_URL")
+if not NINEROUTER_BASE:
+    _legacy = os.environ.get("NINEROUTER_URL", _base_url_default)
+    NINEROUTER_BASE = _legacy.removesuffix("/chat/completions")
+NINEROUTER_BASE = NINEROUTER_BASE.rstrip("/")
 NINEROUTER_KEY = os.environ.get("NINEROUTER_KEY", "")
 MODEL = os.environ.get("NINEROUTER_MODEL", "generalist-flow")
+UPSTREAM_URL = f"{NINEROUTER_BASE}/chat/completions"
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -29,11 +37,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             data = self._forward(json.loads(body))
             self.respond(200, data)
         except Exception as e:
-            traceback.print_exc(file=sys.stderr)
+            log.exception("forward failed")
             self.respond(500, {"error": str(e)})
 
     def do_GET(self):
-        # health-check
         if self.path == "/health":
             self.respond(200, {"status": "ok"})
 
@@ -42,7 +49,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         req["stream"] = False
         data = json.dumps(req).encode()
         proxy = urllib.request.Request(
-            NINEROUTER_URL,
+            UPSTREAM_URL,
             data=data,
             headers={
                 "Content-Type": "application/json",
@@ -85,6 +92,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 9000
+    port = int(os.environ.get("ADAPTER_PORT", os.environ.get("WEBCLAW_PROXY_PORT", 9000)))
+    if len(sys.argv) > 1:
+        port = int(sys.argv[1])
+    log.info("adapter starting on port %d, upstream=%s", port, UPSTREAM_URL)
+
     srv = http.server.HTTPServer(("0.0.0.0", port), Handler)
     srv.serve_forever()
