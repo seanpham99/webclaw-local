@@ -1,0 +1,7 @@
+services:
+  webclaw:
+    image: ghcr.io/0xmassi/webclaw:latest
+    command: webclaw-server
+    network_mode: host
+    env_file:
+      - .env
