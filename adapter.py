@@ -15,7 +15,7 @@ logging.basicConfig(stream=sys.stderr, level=logging.INFO,
 log = logging.getLogger("adapter")
 
 _base_url_default = "http://localhost:20128/v1"
-# Prefer new NINEROUTER_BASE_URL, fall back to legacy NINEROUTER_URL (with /chat/completions stripped)
+# Prefer NINEROUTER_BASE_URL, fall back to legacy NINEROUTER_URL (strip /chat/completions)
 NINEROUTER_BASE = os.environ.get("NINEROUTER_BASE_URL")
 if not NINEROUTER_BASE:
     _legacy = os.environ.get("NINEROUTER_URL", _base_url_default)
@@ -27,7 +27,7 @@ UPSTREAM_URL = f"{NINEROUTER_BASE}/chat/completions"
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    def do_POST(self):
+    def do_POST(self) -> None:
         if self.path not in ("/", "/chat/completions"):
             self.respond(404, {"error": "not found"})
             return
@@ -40,11 +40,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             log.exception("forward failed")
             self.respond(500, {"error": str(e)})
 
-    def do_GET(self):
+    def do_GET(self) -> None:
         if self.path == "/health":
             self.respond(200, {"status": "ok"})
 
-    def _forward(self, req: dict) -> dict:
+    def _forward(self, req: dict[str, object]) -> dict[str, object]:
         req["model"] = MODEL
         req["stream"] = False
         data = json.dumps(req).encode()
@@ -82,7 +82,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "usage": parsed.get("usage", {}),
         }
 
-    def respond(self, code: int, data: dict) -> None:
+    def respond(self, code: int, data: dict[str, object]) -> None:
         body = json.dumps(data).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")

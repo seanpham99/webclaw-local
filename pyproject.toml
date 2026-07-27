@@ -1,0 +1,28 @@
+[project]
+name = "webclaw-local"
+version = "0.1.0"
+description = "Self-hosted Webclaw server with LLM routing via 9Router"
+license = "MIT"
+readme = "README.md"
+authors = [{ name = "seanpham99" }]
+requires-python = ">=3.10"
+
+[project.urls]
+Homepage = "https://github.com/seanpham99/webclaw-local"
+"Upstream: Webclaw" = "https://github.com/0xMassi/webclaw"
+"Upstream: 9Router" = "https://github.com/decolua/9router"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 99
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
